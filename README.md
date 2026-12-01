@@ -8,6 +8,19 @@ Versi ini adalah migrasi dari demo frontend Next.js (`Projek-KIK`) ke **Laravel 
 >
 > **Mode operasional (pasien + petugas di dua browser, MySQL Laragon):** lihat [docs/panduan-demo-operasional.md](docs/panduan-demo-operasional.md).
 
+## Pengumpulan Backoffice MK3
+
+- Repositori pengumpulan: [fakhriwidyat/backoffice-hytrack](https://github.com/fakhriwidyat/backoffice-hytrack)
+- Repositori sumber: [ParamaMangalik/hytrack-laravel](https://github.com/ParamaMangalik/hytrack-laravel)
+
+### Kontributor GitHub
+
+- [Constanvel](https://github.com/Constanvel) — kontributor pada riwayat pengembangan aplikasi.
+- [ParamaMangalik](https://github.com/ParamaMangalik) — kontributor pada riwayat pengembangan aplikasi.
+- [fakhriwidyat](https://github.com/fakhriwidyat) — menyiapkan repositori dan dokumentasi pengumpulan.
+
+Daftar anggota resmi dan pembagian peran kelompok mengikuti data yang dikonfirmasi oleh kelompok.
+
 ## Stack
 
 | Lapisan | Sebelum                        | Sesudah                                                  |
