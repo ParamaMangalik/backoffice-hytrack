@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Avatar, Notice } from '@/components/ui';
 import { BOOKINGS } from './bookings';
 import { CLINICS } from './clinic-admin';
+import { DOCTORS } from './doctor-admin';
 import { syncLabel, useLive } from '@/lib/live';
 
 export const SCAN = 'Scan QR kedatangan';
@@ -36,7 +37,7 @@ export function staffSections(room: Room) {
   // Pelayanan penunjang tidak lagi dipakai di web; hanya akun ruang penunjang yang masih
   // melihatnya, agar permintaan lama tetap bisa diselesaikan.
   if (room === 'support') return [SUPPORT, ...clinical];
-  return room === 'desk' ? [SCAN, ...clinical, BOOKINGS, CLINICS] : clinical;
+  return room === 'desk' ? [SCAN, ...clinical, BOOKINGS, CLINICS, DOCTORS] : clinical;
 }
 
 /** "Rabu, 4 November 2026" → "4 Nov 2026" (Figma 43:2 filters). */

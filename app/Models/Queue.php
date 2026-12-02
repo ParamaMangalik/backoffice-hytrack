@@ -47,7 +47,8 @@ class Queue extends Model
 
     public function doctor(): BelongsTo
     {
-        return $this->belongsTo(Doctor::class, 'doctor_id', 'doctor_id');
+        // Termasuk dokter yang diarsipkan, agar riwayat tetap menyebut dokternya.
+        return $this->belongsTo(Doctor::class, 'doctor_id', 'doctor_id')->withTrashed();
     }
 
     public function polyclinic(): BelongsTo

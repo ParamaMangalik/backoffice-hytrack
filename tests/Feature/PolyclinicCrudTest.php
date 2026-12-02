@@ -212,4 +212,64 @@ class PolyclinicCrudTest extends TestCase
         // Pasien tidak bisa menambah dokter.
         $this->actingAs(Patient::factory()->create()->user)->post('/petugas/dokter', ['name' => 'dr. X'])->assertForbidden();
     }
+
+    public function test_staff_list_update_and_archive_a_doctor(): void
+    {
+        $staff = Staff::factory()->create();
+        $doctor = Doctor::factory()->create(['doctor_name' => 'dr. Lama']);
+        $other = Polyclinic::factory()->create(['polyclinic_name' => 'Kulit']);
+        $this->actingAs($staff->user)->from('/petugas');
+
+        $this->get('/petugas')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('doctorAdmin.0.name', 'dr. Lama')
+            ->where('doctorAdmin.0.start', '09:00')
+            ->where('doctorAdmin.0.queues', 0));
+
+        $this->put("/petugas/dokter/{$doctor->doctor_id}", ['name' => 'dr. Baru', 'polyclinic_id' => $other->polyclinic_id, 'start' => '13:00', 'end' => '16:00'])
+            ->assertRedirect('/petugas');
+        $doctor->refresh();
+        $this->assertSame('dr. Baru', $doctor->doctor_name);
+        $this->assertSame($other->polyclinic_id, $doctor->polyclinic_id);
+        $this->assertSame('13.00–16.00', $doctor->scheduleLabel());
+
+        $this->delete("/petugas/dokter/{$doctor->doctor_id}")->assertRedirect();
+        $this->assertSoftDeleted($doctor);
+        $this->get('/petugas')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('doctorAdmin', [])
+            ->where('clinicAdmin.0.doctors', 0));
+        // Dokter yang diarsipkan tidak bisa diubah atau dipesan lagi.
+        $this->put("/petugas/dokter/{$doctor->doctor_id}", ['name' => 'dr. X', 'polyclinic_id' => $other->polyclinic_id, 'start' => '08:00', 'end' => '09:00'])->assertNotFound();
+    }
+
+    public function test_a_doctor_with_ongoing_queues_keeps_its_place_and_history(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-04 07:00', 'Asia/Jakarta'));
+        $staff = Staff::factory()->create();
+        $first = Doctor::factory()->create();
+        $second = Doctor::factory()->create(['polyclinic_id' => $first->polyclinic_id]);
+        $queues = app(QueueService::class);
+        $queue = $queues->book(Patient::factory()->create(), $first, '2026-11-04');
+        $this->actingAs($staff->user)->from('/petugas');
+
+        // Antrean yang masih berjalan menahan penghapusan dan perpindahan poliklinik.
+        $this->delete("/petugas/dokter/{$first->doctor_id}");
+        $this->get('/petugas')->assertInertia(fn (AssertableInertia $page) => $page
+            ->hasFlash('error', 'Dokter ini masih punya 1 antrean berjalan. Selesaikan atau batalkan dulu antreannya.'));
+        $this->assertNotSoftDeleted($first);
+        $this->put("/petugas/dokter/{$first->doctor_id}", ['name' => $first->doctor_name, 'polyclinic_id' => Polyclinic::factory()->create()->polyclinic_id, 'start' => '09:00', 'end' => '12:00']);
+        $this->assertSame($queue->polyclinic_id, $first->fresh()->polyclinic_id);
+
+        // Setelah antreannya selesai, dokter bisa diarsipkan; riwayat dan huruf tiket dokter lain tetap.
+        $queues->cancel($queue, true);
+        $this->assertSame('B', $second->ticketPrefix());
+        $this->delete("/petugas/dokter/{$first->doctor_id}")->assertSessionHasNoErrors();
+        $this->assertSoftDeleted($first);
+        $this->assertSame($first->doctor_name, $queue->fresh()->doctor->doctor_name);
+        $this->assertSame('B', $second->fresh()->ticketPrefix());
+
+        // Dokter yang punya akun petugas dokter tidak bisa dihapus.
+        Staff::factory()->create(['doctor_id' => $second->doctor_id]);
+        $this->delete("/petugas/dokter/{$second->doctor_id}");
+        $this->assertNotSoftDeleted($second);
+    }
 }

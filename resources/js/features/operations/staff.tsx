@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { Bookings, BOOKINGS, visitDashboard, type BookingProps } from './bookings';
 import { ClinicAdmin, CLINICS, type ClinicRow } from './clinic-admin';
+import { DoctorAdmin, DOCTORS, type DoctorRow } from './doctor-admin';
 import {
   DoctorExam,
   PharmacyDetail,
@@ -60,6 +61,7 @@ interface StaffProps {
   history: Activity[];
   checkInDesk: string;
   clinicAdmin: ClinicRow[];
+  doctorAdmin: DoctorRow[];
 }
 /** Halaman awal setiap ruangan (Figma 47:2 frame 31, 33, 34). */
 const HOME = { desk: 'Antrean poli', doctor: EXAM, support: SUPPORT, pharmacy: 'Farmasi' };
@@ -84,6 +86,7 @@ export function Staff({
   history,
   checkInDesk,
   clinicAdmin,
+  doctorAdmin,
   me,
   examinations,
   support,
@@ -136,10 +139,19 @@ export function Staff({
         <>
           <DashboardTitle
             title={CLINICS}
-            subtitle="Tambah, ubah, dan hapus poliklinik, serta tambah dokter yang dipilih pasien saat booking."
+            subtitle="Tambah, ubah, dan hapus data poliklinik yang dipilih pasien saat booking."
             aside={sample}
           />
           <ClinicAdmin clinics={clinicAdmin} />
+        </>
+      ) : section === DOCTORS ? (
+        <>
+          <DashboardTitle
+            title={DOCTORS}
+            subtitle="Tambah, ubah, dan hapus data dokter yang dipilih pasien saat booking."
+            aside={sample}
+          />
+          <DoctorAdmin doctors={doctorAdmin} clinics={clinicAdmin} />
         </>
       ) : section === EXAM ? (
         <DoctorExam

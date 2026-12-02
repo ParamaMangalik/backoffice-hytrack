@@ -71,7 +71,6 @@ export function ClinicAdmin({ clinics }: { clinics: ClinicRow[] }) {
         ) : (
           <ClinicForm key="new" />
         )}
-        <DoctorForm clinics={clinics} />
       </div>
       {removing && (
         <DeleteDialog
@@ -123,72 +122,6 @@ function ClinicRowView({
         </button>
       </td>
     </tr>
-  );
-}
-
-/** Dokter baru langsung muncul di pilihan booking pasien untuk poliklinik yang dipilih. */
-function DoctorForm({ clinics }: { clinics: ClinicRow[] }) {
-  const { busy, error, send } = useAction();
-  const [name, setName] = useState('');
-  const [clinicId, setClinicId] = useState('');
-  const [start, setStart] = useState('08:00');
-  const [end, setEnd] = useState('12:00');
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    send('post', '/petugas/dokter', { name, polyclinic_id: clinicId, start, end }, () =>
-      setName(''),
-    );
-  }
-  return (
-    <section className="card stack walk-in" aria-label="Tambah dokter">
-      <h3>Tambah dokter</h3>
-      <form className="stack" onSubmit={submit}>
-        <label>
-          <span>Nama dokter</span>
-          <input
-            required
-            minLength={3}
-            maxLength={100}
-            value={name}
-            placeholder="Contoh: dr. Sari Wulandari, Sp.M"
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-        <label>
-          <span>Poliklinik</span>
-          <select required value={clinicId} onChange={(e) => setClinicId(e.target.value)}>
-            <option value="" disabled>
-              Pilih poliklinik
-            </option>
-            {clinics.map((clinic) => (
-              <option key={clinic.id} value={clinic.id}>
-                {clinic.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="doctor-hours">
-          <label>
-            <span>Jam mulai</span>
-            <input type="time" required value={start} onChange={(e) => setStart(e.target.value)} />
-          </label>
-          <label>
-            <span>Jam selesai</span>
-            <input type="time" required value={end} onChange={(e) => setEnd(e.target.value)} />
-          </label>
-        </div>
-        {error && (
-          <Notice tone="warning" role="alert">
-            {error}
-          </Notice>
-        )}
-        <div className="booking-filter-actions">
-          <button className="button" disabled={busy || !clinics.length}>
-            Tambah dokter
-          </button>
-        </div>
-      </form>
-    </section>
   );
 }
 
