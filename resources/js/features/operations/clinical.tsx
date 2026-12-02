@@ -315,7 +315,16 @@ export function DoctorExam({
   onSection: (section: string) => void;
   onOrder: (id: number) => void;
 }) {
-  if (me.room !== 'doctor') return <ExamOverview rows={rows} />;
+  if (me.room !== 'doctor')
+    return (
+      <ExamOverview
+        rows={rows}
+        canFinish={me.room === 'desk'}
+        busy={busy}
+        error={error}
+        send={send}
+      />
+    );
   const row = rows.find((item) => item.id === picked) ?? rows[0];
   const switcher =
     row && rows.length > 1 ? (
@@ -369,7 +378,24 @@ export function DoctorExam({
 }
 
 /** Ruangan lain melihat siapa yang sedang di dokter, tidak pernah catatan atau resepnya. */
-function ExamOverview({ rows }: { rows: ExamRow[] }) {
+function ExamOverview({
+  rows,
+  canFinish,
+  busy,
+  error,
+  send,
+}: {
+  rows: ExamRow[];
+  /** Meja poli boleh menutup pemeriksaan yang lupa ditutup dokter (pulang atau farmasi). */
+  canFinish: boolean;
+  busy: boolean;
+  error: string;
+  send: Send;
+}) {
+  const [finishing, setFinishing] = useState<ExamRow | null>(null);
+  const [next, setNext] = useState<'home' | 'pharmacy'>('home');
+  // Pasien yang masih menunggu hasil penunjang belum bisa ditutup.
+  const finishable = (row: ExamRow) => row.state === 'serving' || row.state === 'review';
   return (
     <>
       <ClinicalTitle
@@ -390,6 +416,7 @@ function ExamOverview({ rows }: { rows: ExamRow[] }) {
                 <th>Pasien</th>
                 <th>Dokter</th>
                 <th>Status</th>
+                {canFinish && <th>Aksi</th>}
               </tr>
             </thead>
             <tbody>
@@ -404,6 +431,23 @@ function ExamOverview({ rows }: { rows: ExamRow[] }) {
                     {EXAM_STATE[row.state]}
                     {row.state === 'serving' && row.minutes !== null ? ` · ${row.minutes} mnt` : ''}
                   </td>
+                  {canFinish && (
+                    <td>
+                      {finishable(row) && (
+                        <button
+                          type="button"
+                          className="cl-button primary cl-finish"
+                          disabled={busy}
+                          onClick={() => {
+                            setNext('home');
+                            setFinishing(row);
+                          }}
+                        >
+                          Selesaikan pemeriksaan
+                        </button>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -412,9 +456,67 @@ function ExamOverview({ rows }: { rows: ExamRow[] }) {
         {!rows.length && <p className="empty muted">Tidak ada pasien yang sedang diperiksa.</p>}
       </section>
       <Notice>
-        Hanya dokter pemeriksa yang dapat membaca catatan, mengisi resep, dan mengonfirmasi
-        pemeriksaan.
+        Hanya dokter pemeriksa yang dapat membaca catatan dan mengisi resep.
+        {canFinish
+          ? ' Meja poli dapat menyelesaikan pemeriksaan bila dokter belum menutupnya di sistem.'
+          : ''}
       </Notice>
+      {finishing && (
+        <Dialog
+          title="Selesaikan pemeriksaan"
+          eyebrow={`${finishing.number} · ${finishing.name} · ${finishing.doctor}`}
+          onClose={() => setFinishing(null)}
+        >
+          <form
+            className="cl-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send('post', `/petugas/pemeriksaan/${finishing.id}/selesaikan`, { next }, () =>
+                setFinishing(null),
+              );
+            }}
+          >
+            <p className="cl-muted">
+              Pastikan dokter sudah selesai memeriksa. Catatan dokter tidak diubah, dan nama Anda
+              tercatat sebagai petugas yang menutup pemeriksaan.
+            </p>
+            <fieldset className="cl-choice">
+              <legend>Tujuan berikutnya</legend>
+              <label>
+                <input
+                  type="radio"
+                  name="next"
+                  checked={next === 'home'}
+                  onChange={() => setNext('home')}
+                />{' '}
+                Selesai tanpa resep · pasien pulang
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="next"
+                  checked={next === 'pharmacy'}
+                  onChange={() => setNext('pharmacy')}
+                />{' '}
+                Teruskan ke farmasi · obat sesuai resep tertulis dokter
+              </label>
+            </fieldset>
+            {error && (
+              <p className="field-error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="cl-dialog-actions">
+              <button type="button" className="cl-button mint" onClick={() => setFinishing(null)}>
+                Batal
+              </button>
+              <button className="cl-button primary" disabled={busy}>
+                {next === 'pharmacy' ? 'Teruskan ke farmasi' : 'Selesaikan kunjungan'}
+              </button>
+            </div>
+          </form>
+        </Dialog>
+      )}
     </>
   );
 }

@@ -1333,3 +1333,35 @@
 .handover-check small {
   color: #53665f;
 }
+
+/* "Selesaikan pemeriksaan" dari meja poli (tabel Pasien di ruang dokter). */
+.cl-button.cl-finish {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.cl-choice {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cl-choice legend {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.cl-form .cl-choice label {
+  flex-direction: row;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+.cl-form .cl-choice input {
+  min-height: 0;
+  width: auto;
+  padding: 0;
+  accent-color: #1d7a68;
+}
