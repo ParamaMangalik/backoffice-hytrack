@@ -321,17 +321,26 @@ class QueueService
         });
     }
 
-    /** "Panggil pasien F-018": hanya setelah obat siap. */
+    /** "Panggil pasien F-018": setelah verifikasi; obat yang sedang disiapkan ikut ditandai siap diambil. */
     public function callPickup(PharmacyOrder $order, Staff $by): PharmacyOrder
     {
         return DB::transaction(function () use ($order, $by) {
             $order = PharmacyOrder::whereKey($order->pharmacy_order_id)->lockForUpdate()->firstOrFail();
 
-            if ($order->prescription_status !== PrescriptionStatus::Ready) {
-                throw new QueueRuleException('Pasien dipanggil setelah obat siap diambil.');
+            if (in_array($order->prescription_status, [PrescriptionStatus::Preparing, PrescriptionStatus::Checking], true)) {
+                // Setelah verifikasi, memanggil pasien sekaligus menandai obat siap diambil.
+                $order->fill([
+                    'prescription_status' => PrescriptionStatus::Ready,
+                    'verified_at' => $order->verified_at ?? now(),
+                    'prepared_at' => $order->prepared_at ?? now(),
+                    'ready_at' => now(),
+                    'checks' => null,
+                ]);
+            } elseif ($order->prescription_status !== PrescriptionStatus::Ready) {
+                throw new QueueRuleException('Verifikasi resep sebelum memanggil pasien.');
             }
-            $order->update(['called_at' => now(), 'updated_by_staff_id' => $by->staff_id]);
-            $this->notify($order->queue, 'medicine_called', "Nomor {$order->pickupNumber()} dipanggil di ".config('hytrack.pharmacy_counter').'.', config('hytrack.rooms.pharmacy'));
+            $order->fill(['called_at' => now(), 'updated_by_staff_id' => $by->staff_id])->save();
+            $this->notify($order->queue, 'medicine_called', "Obat siap. Nomor {$order->pickupNumber()} dipanggil di ".config('hytrack.pharmacy_counter').'.', config('hytrack.rooms.pharmacy'));
 
             return $order;
         });
