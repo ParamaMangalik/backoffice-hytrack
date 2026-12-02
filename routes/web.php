@@ -121,6 +121,8 @@ Route::middleware('auth')->group(function () {
         Route::put('/poliklinik/{polyclinic}', [PolyclinicController::class, 'update'])->whereNumber('polyclinic');
         Route::delete('/poliklinik/{polyclinic}', [PolyclinicController::class, 'destroy'])->whereNumber('polyclinic');
         Route::post('/dokter', [DoctorController::class, 'store']);
+        Route::put('/dokter/{doctor}', [DoctorController::class, 'update'])->whereNumber('doctor');
+        Route::delete('/dokter/{doctor}', [DoctorController::class, 'destroy'])->whereNumber('doctor');
     });
 
     Route::middleware('role:manager')->prefix('manajemen')->group(function () {

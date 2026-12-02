@@ -7,11 +7,18 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
+/**
+ * Menghapus dokter berarti mengarsipkannya (soft delete lewat archived_at): dokter hilang dari
+ * daftar dan pemesanan, tetapi antrean dan pemeriksaan lama tetap membacanya lewat withTrashed().
+ */
 class Doctor extends Model
 {
     /** @use HasFactory<DoctorFactory> */
-    use HasFactory;
+    use HasFactory, SoftDeletes;
+
+    public const DELETED_AT = 'archived_at';
 
     public const AVAILABLE = 'available';
 
@@ -47,7 +54,8 @@ class Doctor extends Model
     /** Huruf tiket: A untuk dokter pertama di poliklinik, B untuk dokter kedua, dan seterusnya. */
     public function ticketPrefix(): string
     {
-        $position = static::where('polyclinic_id', $this->polyclinic_id)
+        // Dokter yang diarsipkan tetap dihitung, agar huruf tiket dokter lain tidak bergeser.
+        $position = static::withTrashed()->where('polyclinic_id', $this->polyclinic_id)
             ->where('doctor_id', '<', $this->doctor_id)
             ->count();
 

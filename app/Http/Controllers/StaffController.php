@@ -117,6 +117,18 @@ class StaffController extends Controller
                     'doctors' => $item->doctors_count,
                     'queues' => $item->queues_count,
                 ]),
+            // Data master dokter (CRUD "Data dokter"); dokter di poliklinik yang diarsipkan tetap tampil.
+            'doctorAdmin' => Doctor::with('polyclinic')->withCount('queues')->orderBy('doctor_name')->get()
+                ->map(fn (Doctor $item) => [
+                    'id' => $item->doctor_id,
+                    'name' => $item->doctor_name,
+                    'clinicId' => $item->polyclinic_id,
+                    'clinic' => $item->polyclinic->polyclinic_name,
+                    'clinicArchived' => $item->polyclinic->trashed(),
+                    'start' => substr($item->schedule_start, 0, 5),
+                    'end' => substr($item->schedule_end, 0, 5),
+                    'queues' => $item->queues_count,
+                ]),
             ...$this->bookings($request, $today),
         ];
 
