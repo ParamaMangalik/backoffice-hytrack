@@ -45,6 +45,22 @@ class ClinicalController extends Controller
             : "Pemeriksaan {$queue->queue_number} dikonfirmasi tanpa resep. Kunjungan selesai.");
     }
 
+    /** "Selesaikan pemeriksaan" dari meja poli: tanpa resep (pulang) atau diteruskan ke farmasi. */
+    public function finish(Request $request, Queue $queue): RedirectResponse|JsonResponse
+    {
+        $desk = $this->staff($request, Staff::DESK);
+        $next = $request->validate(['next' => ['required', 'in:home,pharmacy']], [
+            'next.required' => 'Pilih tujuan berikutnya: pulang atau farmasi.',
+            'next.in' => 'Pilih tujuan berikutnya: pulang atau farmasi.',
+        ])['next'];
+        $queue = $this->queues->finishFromDesk($queue, $desk, $next === 'pharmacy');
+        $order = $queue->pharmacyOrder;
+
+        return $this->done($order
+            ? "Pemeriksaan {$queue->queue_number} diselesaikan. Pasien diteruskan ke farmasi dengan nomor {$order->pickupNumber()}."
+            : "Pemeriksaan {$queue->queue_number} diselesaikan tanpa resep. Kunjungan selesai.");
+    }
+
     /** "Buat permintaan penunjang": draf disimpan, pasien diarahkan ke layanan penunjang. */
     public function refer(Request $request, Queue $queue): RedirectResponse|JsonResponse
     {

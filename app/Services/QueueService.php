@@ -558,34 +558,74 @@ class QueueService
                 return $queue;
             }
 
-            $exam->update(['confirmed_at' => now(), 'confirmed_by_staff_id' => $doctor->staff_id]);
-
-            return $this->transition($queue, $prescribed ? QueueStatus::Pharmacy : QueueStatus::Completed, function (Queue $queue) use ($doctor, $prescribed) {
-                if ($queue->queue_status === QueueStatus::Serving) {
-                    $this->stage($queue, JourneyStage::Consultation, StageStatus::Done, $doctor);
-                    $this->stage($queue, JourneyStage::Laboratory, StageStatus::Skipped, $doctor);
-                }
-
-                if ($prescribed) {
-                    $this->stage($queue, JourneyStage::Pharmacy, StageStatus::Active, $doctor);
-                    $order = PharmacyOrder::create([
-                        'queue_id' => $queue->queue_id,
-                        'updated_by_staff_id' => $doctor->staff_id,
-                        'prescription_status' => PrescriptionStatus::Received,
-                        'received_at' => now(),
-                    ]);
-                    $this->notify($queue, 'pharmacy', "Resep dikirim ke farmasi. Nomor pengambilan {$order->pickupNumber()}.", config('hytrack.rooms.pharmacy'));
-                } else {
-                    $this->stage($queue, JourneyStage::Pharmacy, StageStatus::Skipped, $doctor);
-                    $this->endCompanions($queue);
-                    $this->notify($queue, 'completed', 'Pemeriksaan selesai tanpa resep. Semoga lekas sehat.');
-                }
-            });
+            return $this->closeExamination($queue, $exam, $doctor, $prescribed);
         });
 
         $this->estimator->refresh($queue->doctor_id, $queue->service_date);
 
         return $queue->refresh();
+    }
+
+    /**
+     * "Selesaikan pemeriksaan" dari meja poli: menutup pemeriksaan yang lupa ditutup dokter di
+     * sistem. Petugas memilih pulang (tanpa resep) atau farmasi; bila ke farmasi, obat disiapkan
+     * dari resep tertulis dokter karena butir resep tidak diisi di aplikasi. Catatan dokter tidak
+     * diubah, dan nama petugas tercatat sebagai yang menutup.
+     */
+    public function finishFromDesk(Queue $queue, Staff $desk, bool $toPharmacy): Queue
+    {
+        $queue = DB::transaction(function () use ($queue, $desk, $toPharmacy) {
+            $queue = Queue::whereKey($queue->queue_id)->lockForUpdate()
+                ->with(['examination.items', 'supportRequest', 'pharmacyOrder'])->firstOrFail();
+            $exam = $queue->examination;
+            $waitingSupport = $queue->queue_status === QueueStatus::Laboratory && $queue->supportRequest?->status !== SupportStatus::Done;
+
+            if ($exam?->confirmed_at || ! in_array($queue->queue_status, [QueueStatus::Serving, QueueStatus::Laboratory], true)) {
+                throw new QueueRuleException("Pemeriksaan {$queue->queue_number} sudah selesai.");
+            }
+            if ($waitingSupport) {
+                throw new QueueRuleException('Tunggu hasil penunjang sebelum menyelesaikan pemeriksaan.');
+            }
+
+            $exam ??= Examination::create(['queue_id' => $queue->queue_id, 'doctor_id' => $queue->doctor_id]);
+            if ($toPharmacy && ! $exam->pharmacy_note) {
+                $exam->update(['pharmacy_note' => 'Diteruskan meja poli: siapkan obat sesuai resep tertulis dokter.']);
+            }
+
+            return $this->closeExamination($queue, $exam, $desk, $toPharmacy);
+        });
+
+        $this->estimator->refresh($queue->doctor_id, $queue->service_date);
+
+        return $queue->refresh();
+    }
+
+    /** Langkah penutup yang sama untuk dokter dan meja poli: tahapan, resep farmasi, notifikasi. */
+    private function closeExamination(Queue $queue, Examination $exam, Staff $by, bool $toPharmacy): Queue
+    {
+        $exam->update(['confirmed_at' => now(), 'confirmed_by_staff_id' => $by->staff_id]);
+
+        return $this->transition($queue, $toPharmacy ? QueueStatus::Pharmacy : QueueStatus::Completed, function (Queue $queue) use ($by, $toPharmacy) {
+            if ($queue->queue_status === QueueStatus::Serving) {
+                $this->stage($queue, JourneyStage::Consultation, StageStatus::Done, $by);
+                $this->stage($queue, JourneyStage::Laboratory, StageStatus::Skipped, $by);
+            }
+
+            if ($toPharmacy) {
+                $this->stage($queue, JourneyStage::Pharmacy, StageStatus::Active, $by);
+                $order = PharmacyOrder::create([
+                    'queue_id' => $queue->queue_id,
+                    'updated_by_staff_id' => $by->staff_id,
+                    'prescription_status' => PrescriptionStatus::Received,
+                    'received_at' => now(),
+                ]);
+                $this->notify($queue, 'pharmacy', "Resep dikirim ke farmasi. Nomor pengambilan {$order->pickupNumber()}.", config('hytrack.rooms.pharmacy'));
+            } else {
+                $this->stage($queue, JourneyStage::Pharmacy, StageStatus::Skipped, $by);
+                $this->endCompanions($queue);
+                $this->notify($queue, 'completed', 'Pemeriksaan selesai tanpa resep. Semoga lekas sehat.');
+            }
+        });
     }
 
     private function ensureOwnDoctor(Queue $queue, Staff $doctor): void

@@ -205,4 +205,52 @@ class ClinicalFlowTest extends TestCase
         $this->withToken($token)->getJson('/api/manajemen')->assertOk()->assertJsonPath('report.registered', 1);
         $this->withToken($token)->getJson('/api/petugas')->assertForbidden();
     }
+
+    public function test_desk_finishes_an_exam_the_doctor_left_open_home_or_pharmacy(): void
+    {
+        $home = $this->serving('Rudi Hartono');
+
+        // Hanya meja poli: dokter, farmasi, dan penunjang ditolak.
+        foreach ([$this->physician, $this->pharmacist, $this->analyst] as $staff) {
+            $this->actingAs($staff->user)->postJson("/petugas/pemeriksaan/{$home->queue_id}/selesaikan", ['next' => 'home'])
+                ->assertForbidden();
+        }
+
+        $this->actingAs($this->desk->user)->from('/petugas');
+        $this->post("/petugas/pemeriksaan/{$home->queue_id}/selesaikan", [])->assertSessionHasErrors('next');
+
+        $this->post("/petugas/pemeriksaan/{$home->queue_id}/selesaikan", ['next' => 'home'])->assertRedirect('/petugas');
+        $home->refresh();
+        $this->assertSame('completed', $home->queue_status->value);
+        $this->assertNull($home->pharmacyOrder);
+        $this->assertSame($this->desk->staff_id, $home->examination->confirmed_by_staff_id);
+        $this->assertNull($home->examination->notes); // catatan dokter tidak diisi oleh petugas
+
+        // Pasien berikutnya baru bisa dipanggil setelah yang pertama selesai.
+        $toPharmacy = $this->serving('Siti Aminah');
+        $this->post("/petugas/pemeriksaan/{$toPharmacy->queue_id}/selesaikan", ['next' => 'pharmacy'])->assertRedirect('/petugas');
+        $toPharmacy->refresh();
+        $this->assertSame('pharmacy', $toPharmacy->queue_status->value);
+        $this->assertSame('received', $toPharmacy->pharmacyOrder->prescription_status->value);
+        $this->assertStringContainsString('resep tertulis dokter', $toPharmacy->examination->pharmacy_note);
+
+        // Yang sudah selesai tidak bisa ditutup lagi.
+        $this->post("/petugas/pemeriksaan/{$home->queue_id}/selesaikan", ['next' => 'home']);
+        $this->get('/petugas')->assertInertia(fn (AssertableInertia $page) => $page
+            ->hasFlash('error', "Pemeriksaan {$home->queue_number} sudah selesai."));
+    }
+
+    public function test_desk_cannot_finish_while_the_support_result_is_pending(): void
+    {
+        $queue = $this->serving();
+        $this->actingAs($this->physician->user)->from('/petugas')
+            ->post("/petugas/pemeriksaan/{$queue->queue_id}/penunjang", $this->exam(['unit' => 'laboratorium', 'test' => 'Darah lengkap']))
+            ->assertRedirect('/petugas');
+
+        $this->actingAs($this->desk->user)->from('/petugas')
+            ->post("/petugas/pemeriksaan/{$queue->queue_id}/selesaikan", ['next' => 'home']);
+        $this->get('/petugas')->assertInertia(fn (AssertableInertia $page) => $page
+            ->hasFlash('error', 'Tunggu hasil penunjang sebelum menyelesaikan pemeriksaan.'));
+        $this->assertSame('laboratory', $queue->refresh()->queue_status->value);
+    }
 }

@@ -104,6 +104,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/pemeriksaan/{queue}', [ClinicalController::class, 'save']);
         Route::post('/pemeriksaan/{queue}/konfirmasi', [ClinicalController::class, 'confirm']);
         Route::post('/pemeriksaan/{queue}/penunjang', [ClinicalController::class, 'refer']);
+        // Meja poli menutup pemeriksaan yang lupa ditutup dokter: pulang atau ke farmasi.
+        Route::post('/pemeriksaan/{queue}/selesaikan', [ClinicalController::class, 'finish']);
         // Layanan penunjang (frame 33): status, file hasil, kirim kembali ke dokter.
         Route::post('/penunjang/{support}', [ClinicalController::class, 'updateSupport']);
         Route::post('/penunjang/{support}/selesai', [ClinicalController::class, 'completeSupport']);

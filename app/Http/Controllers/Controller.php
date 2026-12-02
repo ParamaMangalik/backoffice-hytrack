@@ -35,6 +35,7 @@ abstract class Controller
             Staff::DOCTOR => 'Hanya dokter pemeriksa yang dapat mengonfirmasi pemeriksaan dan resep.',
             Staff::SUPPORT => 'Tindakan ini hanya untuk petugas penunjang.',
             Staff::PHARMACY => 'Tindakan ini hanya untuk petugas farmasi.',
+            Staff::DESK => 'Tindakan ini hanya untuk petugas meja poli.',
             default => 'Akses ditolak.',
         });
 
