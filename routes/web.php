@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClinicalController;
 use App\Http\Controllers\CompanionController;
+use App\Http\Controllers\DoctorController;
 use App\Http\Controllers\HyaController;
 use App\Http\Controllers\ManagementController;
 use App\Http\Controllers\PatientController;
@@ -119,6 +120,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/poliklinik', [PolyclinicController::class, 'store']);
         Route::put('/poliklinik/{polyclinic}', [PolyclinicController::class, 'update'])->whereNumber('polyclinic');
         Route::delete('/poliklinik/{polyclinic}', [PolyclinicController::class, 'destroy'])->whereNumber('polyclinic');
+        Route::post('/dokter', [DoctorController::class, 'store']);
     });
 
     Route::middleware('role:manager')->prefix('manajemen')->group(function () {

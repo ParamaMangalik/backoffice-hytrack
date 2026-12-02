@@ -298,7 +298,6 @@ const EXAM_STATE: Record<ExamRow['state'], string> = {
 export function DoctorExam({
   me,
   rows,
-  supportUnits,
   picked,
   onPick,
   busy,
@@ -309,7 +308,6 @@ export function DoctorExam({
 }: {
   me: Me;
   rows: ExamRow[];
-  supportUnits: Record<string, string>;
   picked: number | null;
   onPick: (id: number) => void;
   busy: boolean;
@@ -368,7 +366,6 @@ export function DoctorExam({
       key={row.id}
       row={row}
       switcher={switcher}
-      supportUnits={supportUnits}
       busy={busy}
       error={error}
       // Tetap di pasien ini setelah menyimpan: baris yang dikonfirmasi turun ke bawah daftar (frame 32).
@@ -529,14 +526,12 @@ const EMPTY_MEDICINE: Medicine = { name: '', form: '', quantity: '', dosage: '',
 function ExamForm({
   row,
   switcher,
-  supportUnits,
   busy,
   error,
   send,
 }: {
   row: ExamRow;
   switcher: ReactNode;
-  supportUnits: Record<string, string>;
   busy: boolean;
   error: string;
   send: Send;
@@ -548,9 +543,7 @@ function ExamForm({
   const [examined, setExamined] = useState(row.state !== 'serving');
   const [withMedicine, setWithMedicine] = useState(true);
   const [editing, setEditing] = useState<{ index: number; item: Medicine } | null>(null);
-  const [dialog, setDialog] = useState<'refer' | 'confirm' | null>(null);
-  const [unit, setUnit] = useState(Object.keys(supportUnits)[0] ?? '');
-  const [test, setTest] = useState('');
+  const [dialog, setDialog] = useState<'confirm' | null>(null);
   const sending = withMedicine ? items : [];
   const locked = !row.open;
   const exam = (extra: Payload = {}): Payload => ({
@@ -560,8 +553,6 @@ function ExamForm({
     items: sending.map((item) => ({ ...item })),
     ...extra,
   });
-  // Rujukan kedua bisa dibuat setelah hasil yang pertama kembali.
-  const canRefer = row.state === 'serving' || row.state === 'review';
   const status =
     row.state === 'serving'
       ? `Sedang diperiksa${row.minutes !== null ? ` · ${row.minutes} mnt` : ''}`
@@ -690,15 +681,6 @@ function ExamForm({
             )}
             <option value="home">Selesai · tanpa resep</option>
           </select>
-          <p className="cl-question">Perlu pemeriksaan tambahan?</p>
-          <button
-            type="button"
-            className="cl-button mint wide"
-            disabled={locked || !canRefer || busy}
-            onClick={() => setDialog('refer')}
-          >
-            Buat permintaan penunjang
-          </button>
           <p className="cl-muted">
             Resep dikirim setelah dokter mengonfirmasi.
             <br />
@@ -707,7 +689,7 @@ function ExamForm({
           <p className="cl-signature">Dokter: {row.doctor}</p>
         </aside>
       </div>
-      <ActionRow wide note="*Penunjang bila dirujuk · resep contoh, bukan instruksi klinis.">
+      <ActionRow wide note="*Resep contoh, bukan instruksi klinis.">
         <button
           type="button"
           className="cl-button mint"
@@ -780,63 +762,6 @@ function ExamForm({
                 </button>
               )}
               <button className="cl-button primary">Simpan obat</button>
-            </div>
-          </form>
-        </Dialog>
-      )}
-
-      {dialog === 'refer' && (
-        <Dialog
-          title="Permintaan penunjang"
-          eyebrow="PEMERIKSAAN TAMBAHAN"
-          onClose={() => setDialog(null)}
-        >
-          <form
-            className="cl-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              send('post', `/petugas/pemeriksaan/${row.id}/penunjang`, exam({ unit, test }), () =>
-                setDialog(null),
-              );
-            }}
-          >
-            <label>
-              Unit penunjang
-              <select value={unit} onChange={(e) => setUnit(e.target.value)}>
-                {Object.entries(supportUnits).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Jenis pemeriksaan
-              <input
-                value={test}
-                required
-                minLength={3}
-                maxLength={100}
-                placeholder="Contoh: Darah lengkap"
-                onChange={(e) => setTest(e.target.value)}
-              />
-            </label>
-            <p className="cl-muted">
-              Catatan dan resep tersimpan sebagai draf. Hasil penunjang kembali kepada Anda untuk
-              ditinjau sebelum pemeriksaan dikonfirmasi.
-            </p>
-            {error && (
-              <p className="field-error" role="alert">
-                {error}
-              </p>
-            )}
-            <div className="cl-dialog-actions">
-              <button type="button" className="cl-button mint" onClick={() => setDialog(null)}>
-                Batal
-              </button>
-              <button className="cl-button primary" disabled={busy}>
-                Kirim permintaan
-              </button>
             </div>
           </form>
         </Dialog>

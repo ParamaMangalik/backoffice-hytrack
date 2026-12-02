@@ -136,7 +136,7 @@ export function Staff({
         <>
           <DashboardTitle
             title={CLINICS}
-            subtitle="Tambah, ubah, dan hapus data poliklinik yang dipilih pasien saat booking."
+            subtitle="Tambah, ubah, dan hapus poliklinik, serta tambah dokter yang dipilih pasien saat booking."
             aside={sample}
           />
           <ClinicAdmin clinics={clinicAdmin} />
@@ -145,7 +145,6 @@ export function Staff({
         <DoctorExam
           me={me}
           rows={examinations}
-          supportUnits={supportUnits}
           picked={examPick}
           onPick={setExamPick}
           busy={busy}

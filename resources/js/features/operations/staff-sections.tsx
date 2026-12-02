@@ -1,16 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { Dialog, type OrderRow } from './clinical';
-import {
-  DashboardTitle,
-  EXAM,
-  Pager,
-  pageOf,
-  SCAN,
-  shortDate,
-  Stat,
-  SUPPORT,
-} from './dashboard-shell';
+import { DashboardTitle, EXAM, Pager, pageOf, SCAN, shortDate, Stat } from './dashboard-shell';
 import { Notice } from '@/components/ui';
 
 // ── Alur pelayanan (Figma 47:2 frame 21, dialogs 47:2267–47:2325) ─────────────
@@ -31,7 +22,6 @@ export interface FlowProps {
 const COLUMNS = [
   ['arrival', 'Verifikasi kedatangan', SCAN, 'Verifikasi kedatangan →'],
   ['clinic', 'Poli & dokter', EXAM, 'Pemeriksaan dokter →'],
-  ['support', 'Penunjang', SUPPORT, 'Ringkasan penunjang →'],
   ['pharmacy', 'Farmasi', 'Farmasi', 'Kelola pemrosesan obat →'],
 ] as const;
 
@@ -60,7 +50,7 @@ export function ServiceFlow({
       <DashboardTitle
         flat
         title="Alur pelayanan"
-        subtitle="Pantau antrean, konfirmasi dokter, penunjang, dan obat hingga diserahkan."
+        subtitle="Pantau antrean, konfirmasi dokter, dan obat hingga diserahkan."
         aside={<Notice>Data contoh · {props.now}</Notice>}
       />
       <div className="dashboard-filters flat flow-filters">
