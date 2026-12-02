@@ -62,7 +62,7 @@
 }
 .cl-steps {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 7px;
   margin: 0;
   padding: 6px;
@@ -1208,7 +1208,7 @@
   }
   /* Kolom tetap 248/232px di frame 33 menyusut; status pindah ke bawah pasien. */
   .cl-steps {
-    grid-template-columns: repeat(5, minmax(120px, 1fr));
+    grid-template-columns: repeat(4, minmax(120px, 1fr));
     overflow-x: auto;
   }
   .cl-patient {
