@@ -253,4 +253,39 @@ class ClinicalFlowTest extends TestCase
             ->hasFlash('error', 'Tunggu hasil penunjang sebelum menyelesaikan pemeriksaan.'));
         $this->assertSame('laboratory', $queue->refresh()->queue_status->value);
     }
+
+    public function test_the_patient_page_carries_the_latest_call_for_the_sound_alert(): void
+    {
+        $queue = $this->serving();
+        $patient = $queue->patient->user;
+
+        $this->actingAs($patient)->get('/kunjungan')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('callAlert.trigger', 'called')
+            ->where('callAlert.age', 0)
+            ->has('callAlert.id')
+            ->has('callAlert.message'));
+
+        $this->actingAs($this->physician->user)->from('/petugas')
+            ->post("/petugas/pemeriksaan/{$queue->queue_id}/konfirmasi", $this->exam(['examined' => '1']));
+        $order = $queue->refresh()->pharmacyOrder;
+        $queues = app(QueueService::class);
+        $queues->advancePharmacy($order, $this->pharmacist);
+        $queues->callPickup($order->refresh(), $this->pharmacist);
+
+        $this->actingAs($patient)->get('/kunjungan')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('callAlert.trigger', 'medicine_called')
+            ->where('callAlert.message', fn (string $message) => str_contains($message, 'Obat siap')));
+
+        // Pasien lain dan petugas tidak menerima panggilan ini.
+        $other = Patient::factory()->create();
+        $this->actingAs($other->user)->get('/kunjungan')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('callAlert', null));
+        $this->actingAs($this->desk->user)->get('/petugas')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('callAlert', null));
+
+        // Panggilan yang sudah lama tidak dibunyikan lagi.
+        $this->travel(11)->minutes();
+        $this->actingAs($patient)->get('/kunjungan')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('callAlert', null));
+    }
 }

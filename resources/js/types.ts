@@ -95,9 +95,21 @@ declare module '@inertiajs/core' {
       } | null;
       visit: Visit | null;
       unread: number;
+      /** Panggilan terakhir (10 menit): dipakai untuk suara, getar, dan notifikasi sistem. */
+      callAlert?: CallAlert | null;
       /** Kunjungan yang sedang didampingi akun ini. */
       following: number;
     };
     flashDataType: { status?: string; error?: string; shareLink?: string; scan?: ScannedTicket };
   }
+}
+
+/** Panggilan terbaru untuk pasien (HandleInertiaRequests::callAlert). */
+export interface CallAlert {
+  id: number;
+  trigger: 'up_next' | 'called' | 'recalled' | 'medicine_called';
+  message: string;
+  action: string | null;
+  /** Umur panggilan dalam detik. */
+  age: number;
 }
