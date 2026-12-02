@@ -6,19 +6,20 @@ enum PrescriptionStatus: string
 {
     case Received = 'received';
     case Preparing = 'preparing';
-    // Disimpan untuk data lama sebelum Figma 47:2; alur farmasi sekarang tidak berhenti di tahap ini.
+    // Pemeriksaan akhir: obat sudah disiapkan dan dicek ulang sebelum pasien dipanggil (Figma 43:2 frame 08).
     case Checking = 'checking';
     case Ready = 'ready';
     case Completed = 'completed';
     // Resep dikembalikan ke dokter penulis resep; konfirmasi baru dari dokter membukanya kembali.
     case Returned = 'returned';
 
-    /** Figma 47:2 frames 34–37: belum diproses → diproses → siap diambil → diserahkan. */
+    /** Resep diterima → obat disiapkan → pemeriksaan akhir → siap diambil → diserahkan (oleh petugas). */
     public function next(): ?self
     {
         return match ($this) {
             self::Received => self::Preparing,
-            self::Preparing, self::Checking => self::Ready,
+            self::Preparing => self::Checking,
+            self::Checking => self::Ready,
             self::Ready => self::Completed,
             self::Completed, self::Returned => null,
         };
@@ -42,7 +43,8 @@ enum PrescriptionStatus: string
     {
         return match ($this) {
             self::Received => 'Belum diproses',
-            self::Preparing, self::Checking => 'Diproses',
+            self::Preparing => 'Diproses',
+            self::Checking => 'Pemeriksaan akhir',
             self::Ready => 'Siap diambil',
             self::Completed => 'Diserahkan',
             self::Returned => 'Dikembalikan ke dokter',
