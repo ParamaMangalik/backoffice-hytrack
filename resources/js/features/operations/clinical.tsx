@@ -126,9 +126,9 @@ export interface OrderRow {
 
 // ── Shared pieces ─────────────────────────────────────────────────────────────
 
-const STEPS = ['Kedatangan', 'Poli & dokter', 'Penunjang*', 'Farmasi', 'Selesai'];
+const STEPS = ['Kedatangan', 'Poli & dokter', 'Farmasi', 'Selesai'];
 
-/** "Tahapan pelayanan": lima tab 220px, tab yang aktif berwarna mint. */
+/** "Tahapan pelayanan": empat tab, tab yang aktif berwarna mint. */
 export function ServiceSteps({ current }: { current: number }) {
   return (
     <ol className="cl-steps" aria-label="Tahapan pelayanan">
@@ -872,7 +872,7 @@ function ExamConfirmed({
               {row.name} {order ? 'diarahkan ke farmasi' : 'menyelesaikan kunjungan'}.{' '}
               {row.support
                 ? `Hasil ${row.support.unitLabel.toLowerCase()} (${row.support.number}) sudah ditinjau.`
-                : 'Tidak ada rujukan penunjang.'}
+                : ''}
             </p>
           </section>
           <section className="cl-card cl-sent">
@@ -916,7 +916,7 @@ function ExamConfirmed({
           )}
         </aside>
       </div>
-      <ActionRow note="*Penunjang hanya jika dirujuk dokter · data contoh.">
+      <ActionRow note="Data contoh.">
         <button type="button" className="cl-button mint" onClick={() => onSection('Antrean poli')}>
           Lihat antrean poli
         </button>
@@ -989,7 +989,7 @@ export function SupportDesk({
         title="Pelayanan penunjang"
         subtitle="Kelola permintaan pemeriksaan dan kirim hasil kembali kepada dokter."
       />
-      <ServiceSteps current={2} />
+      <ServiceSteps current={1} />
       {row ? (
         <PatientCard
           number={row.ticket}
@@ -1244,35 +1244,35 @@ const ORDER_SCREEN: Record<
   received: {
     title: 'Detail resep',
     subtitle: 'Verifikasi resep dokter sebelum memulai penyiapan obat.',
-    step: 3,
+    step: 2,
     panel: 'Konfirmasi farmasi',
     pill: 'Resep diterima',
   },
   preparing: {
     title: 'Penyiapan obat',
     subtitle: 'Konfirmasi obat sedang diproses dan periksa kelengkapannya.',
-    step: 3,
+    step: 2,
     panel: 'Konfirmasi farmasi',
     pill: 'Sedang diproses',
   },
   ready: {
     title: 'Penyerahan obat',
     subtitle: 'Panggil pasien dan konfirmasi penyerahan setelah identitas sesuai.',
-    step: 3,
+    step: 2,
     panel: 'Konfirmasi penyerahan',
     pill: 'Siap diambil',
   },
   completed: {
     title: 'Pelayanan selesai',
     subtitle: 'Obat sudah diserahkan dan seluruh tahapan kunjungan tercatat.',
-    step: 4,
+    step: 3,
     panel: 'Pelayanan telah selesai',
     pill: 'Sudah diserahkan',
   },
   returned: {
     title: 'Detail resep',
     subtitle: 'Resep dikembalikan dan menunggu peninjauan dokter.',
-    step: 3,
+    step: 2,
     panel: 'Resep dikembalikan',
     pill: 'Dikembalikan ke dokter',
   },
@@ -1481,7 +1481,7 @@ export function PharmacyDetail({
           )}
         </aside>
       </div>
-      <ActionRow note="*Penunjang bila dirujuk · resep contoh, bukan instruksi klinis.">
+      <ActionRow note="*Resep contoh, bukan instruksi klinis.">
         {order.status === 'received' && (
           <>
             <button
