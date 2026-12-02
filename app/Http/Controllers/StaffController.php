@@ -193,12 +193,12 @@ class StaffController extends Controller
     }
 
     /**
-     * Langkah farmasi (Figma 47:2 frame 34–37). Hanya petugas farmasi yang boleh, dan hanya
-     * setelah semua butir checklist tahap ini dicentang.
+     * Langkah farmasi (Figma 47:2 frame 34–37). Petugas farmasi atau pendaftaran yang boleh, dan
+     * hanya setelah semua butir checklist tahap ini dicentang.
      */
     public function advancePharmacy(Request $request, PharmacyOrder $order): RedirectResponse|JsonResponse
     {
-        $staff = $this->staff($request, Staff::PHARMACY);
+        $staff = $this->pharmacyStaff($request);
         $missing = array_diff(ClinicalBoard::requiredChecks($order), $this->checks($request));
 
         if ($missing) {
@@ -212,15 +212,16 @@ class StaffController extends Controller
     /** "Simpan proses": menyimpan butir checklist yang sudah dicentang. */
     public function savePharmacyChecks(Request $request, PharmacyOrder $order): RedirectResponse|JsonResponse
     {
-        $order = $this->queues->savePharmacyChecks($order, $this->staff($request, Staff::PHARMACY),
+        $order = $this->queues->savePharmacyChecks($order, $this->pharmacyStaff($request),
             array_values(array_intersect($this->checks($request), ClinicalBoard::requiredChecks($order))));
 
         return $this->done("Proses {$order->pickupNumber()} tersimpan.");
     }
 
+    /** "Panggil pasien": setelah verifikasi; obat yang sedang disiapkan sekaligus ditandai siap diambil. */
     public function callPickup(Request $request, PharmacyOrder $order): RedirectResponse|JsonResponse
     {
-        $order = $this->queues->callPickup($order, $this->staff($request, Staff::PHARMACY));
+        $order = $this->queues->callPickup($order, $this->pharmacyStaff($request));
 
         return $this->done("Pasien {$order->pickupNumber()} dipanggil ke ".config('hytrack.pharmacy_counter').'.');
     }
@@ -231,9 +232,18 @@ class StaffController extends Controller
             ['reason' => ['required', 'string', 'min:3', 'max:255']],
             ['reason.required' => 'Tuliskan alasan resep dikembalikan.', 'reason.min' => 'Alasan minimal 3 karakter.'],
         )['reason'];
-        $order = $this->queues->returnPrescription($order, $this->staff($request, Staff::PHARMACY), $reason);
+        $order = $this->queues->returnPrescription($order, $this->pharmacyStaff($request), $reason);
 
         return $this->done("Resep {$order->pickupNumber()} dikembalikan ke dokter.");
+    }
+
+    /** Rumah sakit tanpa akun farmasi: petugas pendaftaran ikut memproses resep. */
+    private function pharmacyStaff(Request $request): Staff
+    {
+        $staff = $this->staff($request);
+        abort_unless($staff->handlesPharmacy(), 403, 'Tindakan ini hanya untuk petugas farmasi atau pendaftaran.');
+
+        return $staff;
     }
 
     /** @return list<string> */

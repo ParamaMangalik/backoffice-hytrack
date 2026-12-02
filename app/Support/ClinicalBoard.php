@@ -132,7 +132,8 @@ class ClinicalBoard
     {
         $queue = $order->queue;
         $exam = $queue->examination;
-        $pharmacy = $this->viewer->room() === Staff::PHARMACY;
+        // Petugas pendaftaran ikut memproses resep, jadi juga melihat rincian obat untuk diserahkan.
+        $pharmacy = $this->viewer->handlesPharmacy();
         $statusKey = $order->prescription_status->value;
         $items = $exam?->items ?? collect();
 

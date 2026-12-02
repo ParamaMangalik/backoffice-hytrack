@@ -1529,9 +1529,7 @@ export function PharmacyDetail({
               {
                 {
                   received: 'Mulai proses setelah verifikasi',
-                  preparing: checking
-                    ? 'Periksa ulang sebelum memanggil pasien'
-                    : 'Pastikan semua obat sudah siap',
+                  preparing: 'Panggil pasien saat obat siap diambil',
                   ready: 'Konfirmasi setelah obat diterima',
                   completed: `Dikonfirmasi oleh ${order.handledBy ?? '—'}`,
                   returned: 'Menunggu dokter meninjau resep',
@@ -1542,10 +1540,8 @@ export function PharmacyDetail({
               {
                 {
                   received: 'Status berikutnya: Sedang diproses',
-                  preparing: checking
-                    ? 'Status berikutnya: Siap diambil'
-                    : 'Status berikutnya: Pemeriksaan akhir',
-                  ready: 'Jangan selesaikan saat pasien belum datang.',
+                  preparing: 'Status berikutnya: Siap diambil',
+                  ready: 'Tekan Selesaikan kunjungan setelah pasien menerima obat.',
                   completed: 'Tercatat di riwayat aktivitas pelayanan.',
                   returned: 'Resep kembali ke farmasi setelah dokter mengonfirmasi ulang.',
                 }[order.status]
@@ -1591,13 +1587,14 @@ export function PharmacyDetail({
             >
               Simpan proses
             </button>
+            {/* Setelah verifikasi, memanggil pasien sekaligus menandai obat siap diambil. */}
             <button
               type="button"
               className="cl-button primary"
-              disabled={!act || busy || !ticked}
-              onClick={advance}
+              disabled={!act || busy}
+              onClick={() => send('post', `/petugas/farmasi/${order.id}/panggil`, {})}
             >
-              {checking ? 'Konfirmasi obat siap diambil' : 'Lanjut ke pemeriksaan akhir'}
+              Panggil pasien {order.pickup}
             </button>
           </>
         )}
@@ -1617,7 +1614,7 @@ export function PharmacyDetail({
               disabled={!act || busy || !ticked}
               onClick={advance}
             >
-              Konfirmasi obat diserahkan
+              Selesaikan kunjungan
             </button>
           </>
         )}

@@ -210,8 +210,8 @@ const SHORT: Record<OrderRow['status'], string> = {
 /** Aksi baris dan tombol panel samping untuk setiap status. */
 const ACTION: Record<OrderRow['status'], [string, string]> = {
   received: ['Mulai proses', 'Verifikasi & mulai proses'],
-  preparing: ['Detail', 'Konfirmasi obat siap diambil'],
-  ready: ['Panggil', 'Konfirmasi obat diserahkan'],
+  preparing: ['Panggil', 'Panggil pasien'],
+  ready: ['Selesaikan', 'Selesaikan kunjungan'],
   completed: ['Detail', 'Lihat detail resep'],
   returned: ['Detail', 'Lihat detail resep'],
 };

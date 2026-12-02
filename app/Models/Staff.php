@@ -42,6 +42,12 @@ class Staff extends Model
      * Ruangan tempat akun ini bekerja (sidebar Figma 47:2: Ruang petugas, dokter, penunjang,
      * farmasi). Akun dokter terhubung ke data dokternya; ruangan lain mengikuti unit kerja.
      */
+    /** Petugas farmasi, atau petugas pendaftaran yang ikut memproses resep di rumah sakit kecil. */
+    public function handlesPharmacy(): bool
+    {
+        return in_array($this->room(), [self::PHARMACY, self::DESK], true);
+    }
+
     public function room(): string
     {
         $unit = mb_strtolower($this->work_unit);

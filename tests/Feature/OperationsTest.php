@@ -88,7 +88,7 @@ class OperationsTest extends TestCase
         $this->actingAs($doctor->user)->post("/petugas/pemeriksaan/{$rudi->queue_id}/konfirmasi", $exam)->assertRedirect('/petugas');
         $order = $rudi->pharmacyOrder()->firstOrFail();
 
-        // Meja petugas melihat status resep, tidak pernah isinya.
+        // Petugas pendaftaran ikut memproses resep (rumah sakit tanpa akun farmasi), jadi melihat isinya.
         $this->actingAs($this->staff->user)->get('/petugas')->assertInertia(fn (AssertableInertia $page) => $page
             ->where('stats.examined', 1)
             ->where('flow.visits.0.number', 'A-002')
@@ -96,10 +96,12 @@ class OperationsTest extends TestCase
             ->where('pharmacy.0.pickup', 'F-001')
             ->where('pharmacy.0.statusLabel', 'Belum diproses')
             ->where('pharmacy.0.itemCount', 1)
-            ->where('pharmacy.0.items', [])
-            ->where('pharmacy.0.canAct', false)
+            ->where('pharmacy.0.items.0.name', 'Parasetamol')
+            ->where('pharmacy.0.canAct', true)
             ->where('history', fn ($rows) => collect($rows)->contains('activity', 'Pemeriksaan dikonfirmasi dokter')));
-        $this->post("/petugas/farmasi/{$order->pharmacy_order_id}/lanjut")->assertForbidden();
+        // Petugas penunjang tidak memproses resep.
+        $analyst = Staff::factory()->create(['full_name' => 'Rani', 'work_unit' => 'Laboratorium']);
+        $this->actingAs($analyst->user)->post("/petugas/farmasi/{$order->pharmacy_order_id}/lanjut")->assertForbidden();
 
         // Petugas farmasi mencentang checklist tiap langkah sebelum memajukan resep.
         $pharmacist = Staff::factory()->create(['full_name' => 'Apt. Dinda', 'work_unit' => 'Farmasi']);
@@ -120,9 +122,6 @@ class OperationsTest extends TestCase
             ->where('pharmacy.0.step', 'checking')
             ->where('pharmacy.0.statusLabel', 'Pemeriksaan akhir')
             ->where('pharmacy.0.checklist.0.key', 'etiket'));
-        $this->post("/petugas/farmasi/{$order->pharmacy_order_id}/panggil");
-        $this->get('/petugas')->assertInertia(fn (AssertableInertia $page) => $page
-            ->hasFlash('error', 'Pasien dipanggil setelah obat siap diambil.'));
         $this->post("/petugas/farmasi/{$order->pharmacy_order_id}/lanjut", ['checks' => ['etiket', 'expiry', 'recheck']]);
         $this->assertSame('ready', $order->refresh()->prescription_status->value);
         $this->post("/petugas/farmasi/{$order->pharmacy_order_id}/panggil");
@@ -222,5 +221,40 @@ class OperationsTest extends TestCase
                 ->where('current.name', 'Hendra Wijaya')
                 ->where('flow.visits', fn ($visits) => collect($visits)->where('stage', 'support')->count() === 3)
                 ->where('pharmacy', fn ($orders) => collect($orders)->where('status', '!=', 'completed')->count() === 4));
+    }
+
+    public function test_desk_staff_verify_call_and_finish_a_prescription(): void
+    {
+        $patient = Patient::factory()->create(['full_name' => 'Rudi Hartono']);
+        $queue = app(QueueService::class)->book($patient, $this->doctor, self::TODAY);
+        app(QueueService::class)->checkIn($queue, $this->staff);
+        app(QueueService::class)->callNext($this->doctor, self::TODAY, $this->staff);
+        $doctor = Staff::factory()->create(['full_name' => 'dr. Rina', 'doctor_id' => $this->doctor->doctor_id]);
+        $this->actingAs($doctor->user)->post("/petugas/pemeriksaan/{$queue->queue_id}/konfirmasi", ['notes' => 'Demam.', 'examined' => '1', 'items' => [
+            ['name' => 'Parasetamol', 'form' => 'Tablet 500 mg', 'quantity' => '10 tablet', 'dosage' => '3 × 1 tablet', 'timing' => 'Sesudah makan'],
+        ]]);
+        $order = $queue->refresh()->pharmacyOrder;
+
+        // Tanpa akun farmasi: petugas pendaftaran memverifikasi, memanggil, lalu menyelesaikan.
+        $this->actingAs($this->staff->user)->from('/petugas');
+        $this->post("/petugas/farmasi/{$order->pharmacy_order_id}/panggil");
+        $this->get('/petugas')->assertInertia(fn (AssertableInertia $page) => $page
+            ->hasFlash('error', 'Verifikasi resep sebelum memanggil pasien.'));
+        $this->post("/petugas/farmasi/{$order->pharmacy_order_id}/lanjut", ['checks' => ['identity', 'legible', 'dosage']]);
+        $this->assertSame('preparing', $order->refresh()->prescription_status->value);
+
+        // Panggil pasien langsung setelah verifikasi: obat ikut ditandai siap diambil.
+        $this->post("/petugas/farmasi/{$order->pharmacy_order_id}/panggil")->assertRedirect('/petugas');
+        $order->refresh();
+        $this->assertSame('ready', $order->prescription_status->value);
+        $this->assertNotNull($order->called_at);
+        $this->assertNotNull($order->ready_at);
+        $this->assertTrue($queue->notifications()->where('trigger_type', 'medicine_called')->exists());
+
+        // Selesaikan kunjungan setelah pasien menerima obat.
+        $this->post("/petugas/farmasi/{$order->pharmacy_order_id}/lanjut", ['checks' => ['identity', 'medicine', 'explain']]);
+        $this->assertSame('completed', $order->refresh()->prescription_status->value);
+        $this->assertSame('completed', $queue->refresh()->queue_status->value);
+        $this->assertSame($this->staff->staff_id, $order->updated_by_staff_id);
     }
 }
