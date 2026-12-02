@@ -1890,3 +1890,10 @@ details p {
     animation: none;
   }
 }
+
+/* Formulir "Tambah dokter": jam mulai dan jam selesai bersebelahan. */
+.doctor-hours {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}

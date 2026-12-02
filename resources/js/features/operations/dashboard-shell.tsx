@@ -32,14 +32,10 @@ const ROOM_LABEL: Record<Room, string> = {
  * bagian klinis; frame 31–32 menampilkan ruang dokter yang hanya berisi bagian klinis.
  */
 export function staffSections(room: Room) {
-  const clinical = [
-    'Antrean poli',
-    EXAM,
-    SUPPORT,
-    'Alur pelayanan',
-    'Farmasi',
-    'Riwayat aktivitas',
-  ];
+  const clinical = ['Antrean poli', EXAM, 'Alur pelayanan', 'Farmasi', 'Riwayat aktivitas'];
+  // Pelayanan penunjang tidak lagi dipakai di web; hanya akun ruang penunjang yang masih
+  // melihatnya, agar permintaan lama tetap bisa diselesaikan.
+  if (room === 'support') return [SUPPORT, ...clinical];
   return room === 'desk' ? [SCAN, ...clinical, BOOKINGS, CLINICS] : clinical;
 }
 

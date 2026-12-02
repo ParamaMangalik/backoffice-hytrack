@@ -171,4 +171,45 @@ class PolyclinicCrudTest extends TestCase
 
         $this->post('/masuk/internal', ['username' => 'petugas2', 'password' => 'sandi-dari-env-123', 'as' => 'staff'])->assertRedirect('/petugas');
     }
+
+    public function test_staff_add_a_doctor_who_patients_can_book(): void
+    {
+        $staff = Staff::factory()->create();
+        $clinic = Polyclinic::factory()->create(['polyclinic_name' => 'Mata']);
+        $this->actingAs($staff->user)->from('/petugas');
+
+        $this->post('/petugas/dokter', ['name' => '  dr. Sari, Sp.M ', 'polyclinic_id' => $clinic->polyclinic_id, 'start' => '08:00', 'end' => '12:30'])
+            ->assertRedirect('/petugas');
+        $doctor = Doctor::where('doctor_name', 'dr. Sari, Sp.M')->firstOrFail();
+        $this->assertSame($clinic->polyclinic_id, $doctor->polyclinic_id);
+        $this->assertSame('08.00–12.30', $doctor->scheduleLabel());
+        $this->assertSame(Doctor::AVAILABLE, $doctor->availability_status);
+        $this->get('/petugas')->assertInertia(fn (AssertableInertia $page) => $page
+            ->hasFlash('status', 'Dokter dr. Sari, Sp.M ditambahkan ke Poliklinik Mata.')
+            ->where('clinicAdmin.0.doctors', 1));
+
+        // Pasien langsung bisa memilih dokter ini saat booking.
+        $patient = Patient::factory()->create();
+        $this->travelTo(Carbon::now('Asia/Jakarta')->setTime(7, 0));
+        $queue = app(QueueService::class)->book($patient, $doctor, now('Asia/Jakarta')->toDateString());
+        $this->assertSame($doctor->doctor_id, $queue->doctor_id);
+    }
+
+    public function test_a_new_doctor_is_validated(): void
+    {
+        $staff = Staff::factory()->create();
+        $archived = Polyclinic::factory()->create();
+        $archived->delete();
+        $this->actingAs($staff->user)->from('/petugas');
+
+        $this->post('/petugas/dokter', ['name' => 'dr', 'polyclinic_id' => 999, 'start' => '12:00', 'end' => '08:00'])
+            ->assertSessionHasErrors(['name', 'polyclinic_id', 'end']);
+        $this->post('/petugas/dokter', ['name' => 'dr. Budi', 'polyclinic_id' => $archived->polyclinic_id, 'start' => '08:00', 'end' => '12:00'])
+            ->assertSessionHasErrors('polyclinic_id');
+        $this->assertSame(0, Doctor::count());
+        $this->post('/petugas/dokter', ['name' => 'dr. Budi'])->assertSessionHasErrors(['polyclinic_id', 'start', 'end']);
+
+        // Pasien tidak bisa menambah dokter.
+        $this->actingAs(Patient::factory()->create()->user)->post('/petugas/dokter', ['name' => 'dr. X'])->assertForbidden();
+    }
 }
