@@ -546,7 +546,7 @@ class StaffController extends Controller
                     'record' => $order->queue->patient->medical_record_number
                         ? '•••• '.substr(preg_replace('/\D/', '', $order->queue->patient->medical_record_number), -4) : null,
                     'receivedAt' => HospitalTime::clock($order->received_at),
-                    // Data "checking" dari sebelum Figma 47:2 dianggap sedang diproses.
+                    // Aplikasi Android lama hanya mengenal "preparing"; tahap sebenarnya ada di "step".
                     'status' => $order->prescription_status === PrescriptionStatus::Checking ? 'preparing' : $order->prescription_status->value,
                     'statusLabel' => $order->prescription_status->staffLabel(),
                     // Pesanan yang baru diterima terakhir diubah oleh dokter pengirimnya, bukan oleh farmasi.

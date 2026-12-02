@@ -283,7 +283,8 @@ class QueueService
 
             match ($next) {
                 PrescriptionStatus::Preparing => $order->verified_at = now(),
-                PrescriptionStatus::Ready => $order->fill(['verified_at' => $order->verified_at ?? now(), 'prepared_at' => now(), 'ready_at' => now()]),
+                PrescriptionStatus::Checking => $order->prepared_at = now(),
+                PrescriptionStatus::Ready => $order->fill(['verified_at' => $order->verified_at ?? now(), 'prepared_at' => $order->prepared_at ?? now(), 'ready_at' => now()]),
                 PrescriptionStatus::Completed => $order->completed_at = now(),
                 default => null,
             };

@@ -34,7 +34,12 @@ class ClinicalBoard
         'preparing' => [
             'items' => ':count item obat sesuai resep',
             'label' => 'Jumlah dan label obat sesuai',
+        ],
+        // Pemeriksaan akhir sebelum pasien dipanggil.
+        'checking' => [
             'etiket' => 'Aturan pakai pada etiket sesuai',
+            'expiry' => 'Tanggal kedaluwarsa obat aman',
+            'recheck' => 'Obat dicek ulang oleh apoteker',
         ],
         'ready' => [
             'identity' => 'Cocokkan dua identitas pasien',
@@ -48,9 +53,7 @@ class ClinicalBoard
     /** @return list<string> kunci yang harus dicentang sebelum pesanan maju */
     public static function requiredChecks(PharmacyOrder $order): array
     {
-        $status = $order->prescription_status === PrescriptionStatus::Checking ? 'preparing' : $order->prescription_status->value;
-
-        return array_keys(self::CHECKS[$status] ?? []);
+        return array_keys(self::CHECKS[$order->prescription_status->value] ?? []);
     }
 
     /**
@@ -130,7 +133,7 @@ class ClinicalBoard
         $queue = $order->queue;
         $exam = $queue->examination;
         $pharmacy = $this->viewer->room() === Staff::PHARMACY;
-        $statusKey = $order->prescription_status === PrescriptionStatus::Checking ? 'preparing' : $order->prescription_status->value;
+        $statusKey = $order->prescription_status->value;
         $items = $exam?->items ?? collect();
 
         return [
@@ -141,7 +144,10 @@ class ClinicalBoard
             'items' => $pharmacy ? $items->map(fn (PrescriptionItem $item) => $item->row())->values() : [],
             'allergy' => $pharmacy ? ($exam?->allergy_note ?? 'tidak dilaporkan') : null,
             'doctorNote' => $pharmacy ? $exam?->pharmacy_note : null,
+            // Tahap sebenarnya; "status" di daftar tetap "preparing" untuk aplikasi Android lama.
+            'step' => $statusKey,
             'verifiedAt' => HospitalTime::clock($order->verified_at),
+            'preparedAt' => HospitalTime::clock($order->prepared_at),
             'readyAt' => HospitalTime::clock($order->ready_at),
             'calledAt' => HospitalTime::clock($order->called_at),
             'completedAt' => HospitalTime::clock($order->completed_at),

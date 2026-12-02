@@ -362,7 +362,9 @@ export function PharmacyDesk({
                 <p className="eyebrow">
                   RESEP DIPILIH ·{' '}
                   {(order.status === 'preparing'
-                    ? 'Sedang diproses'
+                    ? order.step === 'checking'
+                      ? 'Pemeriksaan akhir'
+                      : 'Sedang diproses'
                     : SHORT[order.status]
                   ).toUpperCase()}
                 </p>

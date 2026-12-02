@@ -109,9 +109,21 @@ class OperationsTest extends TestCase
             ->hasFlash('error', 'Centang semua pemeriksaan sebelum melanjutkan.')
             ->where('pharmacy.0.items.0.name', 'Parasetamol')
             ->where('pharmacy.0.allergy', 'tidak dilaporkan'));
-        foreach ([['identity', 'legible', 'dosage'], ['items', 'label', 'etiket']] as $checks) {
+        foreach ([['identity', 'legible', 'dosage'], ['items', 'label']] as $checks) {
             $this->post("/petugas/farmasi/{$order->pharmacy_order_id}/lanjut", ['checks' => $checks]);
         }
+        // Pemeriksaan akhir: tahap sendiri dengan checklist sendiri sebelum pasien dipanggil.
+        $this->assertSame('checking', $order->refresh()->prescription_status->value);
+        $this->assertNotNull($order->prepared_at);
+        $this->get('/petugas')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('pharmacy.0.status', 'preparing') // aplikasi Android lama hanya mengenal "preparing"
+            ->where('pharmacy.0.step', 'checking')
+            ->where('pharmacy.0.statusLabel', 'Pemeriksaan akhir')
+            ->where('pharmacy.0.checklist.0.key', 'etiket'));
+        $this->post("/petugas/farmasi/{$order->pharmacy_order_id}/panggil");
+        $this->get('/petugas')->assertInertia(fn (AssertableInertia $page) => $page
+            ->hasFlash('error', 'Pasien dipanggil setelah obat siap diambil.'));
+        $this->post("/petugas/farmasi/{$order->pharmacy_order_id}/lanjut", ['checks' => ['etiket', 'expiry', 'recheck']]);
         $this->assertSame('ready', $order->refresh()->prescription_status->value);
         $this->post("/petugas/farmasi/{$order->pharmacy_order_id}/panggil");
         $this->assertNotNull($order->refresh()->called_at);

@@ -100,6 +100,8 @@ export interface OrderRow {
   record: string | null;
   receivedAt: string | null;
   status: 'received' | 'preparing' | 'ready' | 'completed' | 'returned';
+  /** Tahap sebenarnya: "checking" (pemeriksaan akhir) tetap berstatus "preparing" untuk Android lama. */
+  step: 'received' | 'preparing' | 'checking' | 'ready' | 'completed' | 'returned';
   statusLabel: string;
   handledBy: string | null;
   doctor: string;
@@ -110,6 +112,7 @@ export interface OrderRow {
   allergy: string | null;
   doctorNote: string | null;
   verifiedAt: string | null;
+  preparedAt: string | null;
   readyAt: string | null;
   calledAt: string | null;
   completedAt: string | null;
@@ -1371,16 +1374,25 @@ export function PharmacyDetail({
   const [returning, setReturning] = useState(false);
   const [reason, setReason] = useState('');
   // Langkah baru membawa checklist baru; samakan dengan data server.
-  const step = order.status;
+  const step = order.step;
   const [seen, setSeen] = useState(step);
   if (seen !== step) {
     setSeen(step);
     setChecks(order.checks);
   }
-  const screen = ORDER_SCREEN[order.status];
+  // Pemeriksaan akhir: obat sudah disiapkan, dicek ulang sebelum pasien dipanggil.
+  const checking = order.step === 'checking';
+  const screen = checking
+    ? {
+        ...ORDER_SCREEN.preparing,
+        title: 'Pemeriksaan akhir',
+        subtitle: 'Periksa ulang obat dan etiket sebelum pasien dipanggil ke loket.',
+        pill: 'Pemeriksaan akhir',
+      }
+    : ORDER_SCREEN[order.status];
   const time = {
     received: order.receivedAt,
-    preparing: order.verifiedAt,
+    preparing: checking ? order.preparedAt : order.verifiedAt,
     ready: order.readyAt,
     completed: order.completedAt,
     returned: order.returnedAt,
@@ -1447,7 +1459,9 @@ export function PharmacyDetail({
             {order.status === 'received' &&
               `Resep diterima ${order.receivedAt} WIB. Penyiapan obat belum dimulai oleh petugas farmasi.`}
             {order.status === 'preparing' &&
-              `Diverifikasi dan mulai disiapkan ${order.verifiedAt ?? '—'} WIB${order.handledBy ? ` oleh ${order.handledBy}` : ''}.`}
+              (checking
+                ? `Obat selesai disiapkan ${order.preparedAt ?? '—'} WIB${order.handledBy ? ` oleh ${order.handledBy}` : ''}. Pasien belum dipanggil.`
+                : `Diverifikasi dan mulai disiapkan ${order.verifiedAt ?? '—'} WIB${order.handledBy ? ` oleh ${order.handledBy}` : ''}.`)}
             {order.status === 'ready' &&
               `${order.itemCount} item obat selesai disiapkan ${order.readyAt} WIB. Obat belum diserahkan.${order.calledAt ? ` Pasien dipanggil ${order.calledAt}.` : ''}`}
             {order.status === 'completed' && (
@@ -1466,6 +1480,7 @@ export function PharmacyDetail({
                 [
                   [order.receivedAt, 'Resep dokter diterima'],
                   [order.verifiedAt, 'Obat mulai diproses'],
+                  [order.preparedAt, 'Obat selesai disiapkan · pemeriksaan akhir'],
                   [order.readyAt, 'Obat siap diambil'],
                   [order.completedAt, 'Obat diserahkan ke pasien'],
                 ] as const
@@ -1484,7 +1499,9 @@ export function PharmacyDetail({
                 {order.status === 'received'
                   ? 'Verifikasi sebelum memproses'
                   : order.status === 'preparing'
-                    ? 'Pemeriksaan penyiapan obat'
+                    ? checking
+                      ? 'Pemeriksaan akhir sebelum memanggil pasien'
+                      : 'Pemeriksaan penyiapan obat'
                     : 'Periksa saat pasien datang'}
               </legend>
               {order.checklist.map((item) => (
@@ -1512,7 +1529,9 @@ export function PharmacyDetail({
               {
                 {
                   received: 'Mulai proses setelah verifikasi',
-                  preparing: 'Pastikan semua obat sudah siap',
+                  preparing: checking
+                    ? 'Periksa ulang sebelum memanggil pasien'
+                    : 'Pastikan semua obat sudah siap',
                   ready: 'Konfirmasi setelah obat diterima',
                   completed: `Dikonfirmasi oleh ${order.handledBy ?? '—'}`,
                   returned: 'Menunggu dokter meninjau resep',
@@ -1523,7 +1542,9 @@ export function PharmacyDetail({
               {
                 {
                   received: 'Status berikutnya: Sedang diproses',
-                  preparing: 'Status berikutnya: Siap diambil',
+                  preparing: checking
+                    ? 'Status berikutnya: Siap diambil'
+                    : 'Status berikutnya: Pemeriksaan akhir',
                   ready: 'Jangan selesaikan saat pasien belum datang.',
                   completed: 'Tercatat di riwayat aktivitas pelayanan.',
                   returned: 'Resep kembali ke farmasi setelah dokter mengonfirmasi ulang.',
@@ -1576,7 +1597,7 @@ export function PharmacyDetail({
               disabled={!act || busy || !ticked}
               onClick={advance}
             >
-              Konfirmasi obat siap diambil
+              {checking ? 'Konfirmasi obat siap diambil' : 'Lanjut ke pemeriksaan akhir'}
             </button>
           </>
         )}
