@@ -1807,3 +1807,86 @@ details p {
   line-height: 17px;
   text-align: center;
 }
+
+/* Panggilan pasien: kartu peringatan dan ajakan menyalakan suara (components/call-alert.tsx). */
+.call-alert {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(440px, calc(100% - 32px));
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--primary);
+  color: white;
+  box-shadow: 0 12px 32px rgb(15 61 57 / 0.3);
+  transform: translateX(-50%);
+  animation: call-alert-in 0.25s ease-out;
+}
+.call-alert > div {
+  flex: 1;
+}
+.call-alert strong {
+  display: block;
+  font-size: 16px;
+}
+.call-alert p {
+  margin: 2px 0 0;
+  font-size: 14px;
+  opacity: 0.9;
+}
+.call-alert .button {
+  background: white;
+  color: var(--primary);
+}
+.call-alert-icon {
+  font-size: 26px;
+  animation: call-alert-ring 0.6s ease-in-out 3;
+}
+.call-alert-setup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 0 16px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: white;
+}
+.call-alert-setup p {
+  flex: 1 1 220px;
+  margin: 0;
+  font-size: 14px;
+}
+.call-alert-setup strong {
+  display: block;
+}
+.call-alert-setup > div {
+  display: flex;
+  gap: 8px;
+}
+@keyframes call-alert-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -12px);
+  }
+}
+@keyframes call-alert-ring {
+  25% {
+    transform: rotate(-18deg);
+  }
+  75% {
+    transform: rotate(18deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .call-alert,
+  .call-alert-icon {
+    animation: none;
+  }
+}

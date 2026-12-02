@@ -1,4 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
+import { CallAlerts } from './call-alert';
 import { Icon, Avatar, Notice } from './ui';
 import { useEffect, type ReactNode } from 'react';
 import { GuideHint, useGuide, type GuideStep } from '@/features/guide/guide';
@@ -91,6 +92,7 @@ export function Shell({
           )
         )}
       </header>
+      {props.auth?.role === 'patient' && !bare && <CallAlerts />}
       <main id="main" className="page-content">
         {flash.error && (
           <Notice tone="warning" role="alert">

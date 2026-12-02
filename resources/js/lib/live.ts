@@ -80,6 +80,27 @@ export async function postJson<T>(
  * Pelacakan antrean live: mengambil ulang props halaman secara berkala. Ini polling, bukan
  * koneksi push, jadi data bisa tertinggal paling lama `pollSeconds`.
  */
+/** Jumlah layar yang sedang memakai useLive; komponen lain tidak perlu polling sendiri. */
+let livePollers = 0;
+
+/**
+ * Polling ringan untuk halaman yang tidak memakai useLive (mis. Beranda): hanya props yang diminta,
+ * dan dilewati selama ada useLive aktif atau sebuah aksi sedang berjalan.
+ */
+export function useLightPoll(only: string[], enabled = true) {
+  const { pollSeconds } = usePage().props;
+  const key = only.join(',');
+  useEffect(() => {
+    if (!enabled) return;
+    watchActions();
+    const timer = window.setInterval(() => {
+      if (livePollers > 0 || actionsInFlight > 0) return;
+      router.reload({ only: key.split(',') });
+    }, pollSeconds * 1000);
+    return () => window.clearInterval(timer);
+  }, [pollSeconds, key, enabled]);
+}
+
 export function useLive() {
   // syncedAt adalah jam server dari respons terakhir yang tiba, jadi nilainya tetap selama
   // koneksi terputus.
@@ -87,6 +108,7 @@ export function useLive() {
   const [online, setOnline] = useState(true);
   useEffect(() => {
     watchActions();
+    livePollers++;
     const timer = window.setInterval(() => {
       // Refresh yang jatuh di antara sebuah aksi dan redirect-nya akan mengambil pesan flash aksi
       // itu (dan penulisan sesinya bisa membatalkannya), jadi tunggu giliran berikutnya.
@@ -99,7 +121,10 @@ export function useLive() {
         },
       });
     }, pollSeconds * 1000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      livePollers--;
+    };
   }, [pollSeconds]);
   useEffect(() => {
     const up = () => setOnline(true);
