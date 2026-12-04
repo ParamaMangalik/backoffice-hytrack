@@ -197,14 +197,6 @@ summary:focus-visible {
   background: url('/assets/decor-corner.png') center / 100% 100% no-repeat;
   opacity: 0.096;
 }
-.demo-banner {
-  font-size: 10px;
-  min-height: 32px;
-  padding: 8px 24px;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-}
 .page-header {
   display: flex;
   align-items: center;
@@ -1489,9 +1481,6 @@ details p {
     padding: 12px 40px;
     min-height: 88px;
   }
-  .demo-banner {
-    padding-inline: 40px;
-  }
   .page-content {
     padding: 20px 40px 40px;
     gap: 24px;
@@ -1543,8 +1532,7 @@ details p {
   .hya-help:not(.with-avatar, .large) {
     margin-right: 0;
   }
-  .page-header,
-  .demo-banner {
+  .page-header {
     padding-inline: 56px;
   }
   .hero {
@@ -1563,10 +1551,6 @@ details p {
   .page-header,
   .action-bar {
     padding-inline: 16px;
-  }
-  .demo-banner {
-    padding-inline: 16px;
-    font-size: 9px;
   }
   .hero {
     padding: 18px;

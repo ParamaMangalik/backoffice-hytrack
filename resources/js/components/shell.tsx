@@ -53,7 +53,6 @@ export function Shell({
     <div
       className={`app-shell ${hya ? 'chat-shell' : ''} ${queue ? 'queue-shell' : ''} ${guiding ? 'guide-active' : ''} ${decor ? `decor-${decor}` : ''} ${className}`}
     >
-      <div className="demo-banner">Data contoh · Tidak terhubung ke sistem rumah sakit</div>
       <header className="page-header">
         {back && (
           <Link className="icon-button back" href={back} aria-label="Kembali">
